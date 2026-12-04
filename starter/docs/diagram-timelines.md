@@ -110,12 +110,12 @@ d.timeline([
 | Option | Calls | Meaning |
 |---|---|---|
 | `scale` | `timeline` | Units per unit of time. Default: the time axis is 600 units wide |
-| `step` | `timeline` | Time between ticks. Default: a round step at least 44 units apart |
+| `step` | `timeline` | Time between ticks, at least 22 units apart. Default: a round step at least 44 units apart |
 | `unit` | `timeline` | Text after the last tick's time, such as `"ms"` |
 | `laneHeight` | `timeline` | Each lane's height. Default: 56, or 64 for a lane with events |
 | `id` | `lane`, `timeline` | The id. A timeline's default is `timeline-1`, `timeline-2`, and so on |
 | `icon` | `lane` | A Lucide icon left of the lane's label |
 | `role`, `category`, `stepOnly` | `lane` | As on shapes |
 
-- `d.timeline` returns the row that holds the lane headers and the axis, so you can place it like any other grid. The column of headers is the timeline's id followed by `-lanes`.
+- `d.timeline` returns the row that holds the lane headers and the axis, so you can place it like any other grid; with more than one timeline, place each. The column of headers is the timeline's id followed by `-lanes`.
 - A lane listed twice, or placed elsewhere too, is reported: the timeline positions its lanes.

@@ -91,3 +91,19 @@ test("a label wider than its stretch of time is reported with the timeline's fix
   const overflow = out.diagnostics.find((x) => x.code === "TEXT_OVERFLOW");
   assert.ok(overflow?.message.includes("raise the timeline's scale"));
 });
+
+test("a step too small for the axis is reported and the default step used, without hanging", () => {
+  const out = drawn((d) => {
+    const a = d.lane("A");
+    d.timeline([a], [{ on: a, from: 0, to: 10 }], { step: 0.000001 });
+  });
+  assert.deepEqual(
+    out.diagnostics.map((d) => d.code),
+    ["INVALID_ARGUMENT"],
+  );
+  const axis = out.nodes.find((n) => n.shape === "axis");
+  assert.deepEqual(
+    axis?.lines.map((l) => l.text),
+    ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+  );
+});

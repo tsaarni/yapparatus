@@ -131,8 +131,19 @@ export function timeline(
     ("at" in e ? [e.at] : [e.from, e.to]).every((t) => Number.isInteger(t)),
   );
   const least = spacing.tickGap / (options.scale ?? spacing.width / latest);
-  const step = options.step ?? niceStep(whole ? Math.max(1, least) : least);
-  const end = Math.max(step, Math.ceil(latest / step - 1e-9) * step);
+  const endFor = (step: number) => Math.max(step, Math.ceil(latest / step - 1e-9) * step);
+  const tickGap = (step: number) => step * (options.scale ?? spacing.width / endFor(step));
+  let step = niceStep(whole ? Math.max(1, least) : least);
+  const given = options.step;
+  if (given !== undefined && tickGap(given) < spacing.tickGap / 2)
+    call.ignore(
+      "step",
+      given,
+      () =>
+        `step is ${given}, which puts ticks ${number(tickGap(given))} units apart, closer than ${spacing.tickGap / 2}. Raise it, or raise scale.`,
+    );
+  else if (given !== undefined) step = given;
+  const end = endFor(step);
   const scale = options.scale ?? spacing.width / end;
 
   const holdsEvents = new Set(kept.filter((e) => "at" in e).map((e) => e.on));
