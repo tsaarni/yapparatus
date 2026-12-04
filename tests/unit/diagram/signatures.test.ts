@@ -53,6 +53,8 @@ const calls: Record<string, (d: DiagramBuilder) => unknown[]> = {
   end: () => ["A"],
   record: () => [["a"]],
   sequence: (d) => [[d.box("P")], []],
+  lane: () => ["A"],
+  timeline: (d) => [[d.lane("L")], []],
   tree: (d) => [d.box("R"), [d.box("L")]],
   frame: () => [
     [0, 0],
@@ -667,6 +669,7 @@ function documented(): Map<string, Set<string>> {
     { text: section(page("diagram-structures.md"), "### Record options"), calls: ["record"] },
     { text: section(page("diagram-sequences.md"), "## Reference"), calls: ["sequence"] },
     { text: section(page("diagram-trees.md"), "## Reference"), calls: ["tree"] },
+    { text: section(page("diagram-timelines.md"), "## Reference"), calls: ["timeline"] },
   ];
   for (const { text, calls } of tablesFor)
     for (const { option, calls: scoped } of optionTable(text, calls))
@@ -687,6 +690,12 @@ test("the reference names exactly the options of labels, routes, cells, marks, a
   const edges = section(diagrams, "## Edges");
   const structures = page("diagram-structures.md");
   const sequences = section(page("diagram-sequences.md"), "## Reference");
+  const timelines = section(page("diagram-timelines.md"), "## Reference");
+  const timelineArgs = signatures.timeline.args[1]?.takes;
+  const timelineList = timelineArgs?.kind === "list" ? timelineArgs.of : undefined;
+  const timelineForms =
+    timelineList?.kind === "either" ? timelineList.of.flatMap((s) => optionsIn(s) ?? []) : [];
+  const timelineTable = tables(timelines).find((t) => t.header[0] === "Entry")?.rows ?? [];
   const trees = section(page("diagram-trees.md"), "## Reference");
   const treeChildren = signatures.tree.args[1]?.takes;
   const treeChild = treeChildren?.kind === "list" ? treeChildren.of : undefined;
@@ -751,6 +760,13 @@ test("the reference names exactly the options of labels, routes, cells, marks, a
         names(codes(entryTable[i]?.[0] ?? "")[0] ?? ""),
         Object.keys(form.options),
       ]),
+    ...(["span", "value", "event", "flow"] as const).map(
+      (kind, i): [string, string[], string[]] => [
+        `timeline ${kind}`,
+        names(codes(timelineTable[i]?.[0] ?? "")[0] ?? ""),
+        Object.keys(timelineForms[[2, 1, 0, 3][i] ?? 0]?.options ?? {}),
+      ],
+    ),
     [
       "fragment branch",
       names(codes(entryTable[3]?.[0] ?? "")[0] ?? ""),

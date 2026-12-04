@@ -42,6 +42,7 @@ Find what the reader needs to see, and copy its example.
 | Data through a pipeline: inputs, queues, reports | A pipeline |
 | States and transitions | A state machine |
 | Messages over time | `diagram-sequences.md` |
+| What runs at once and what waits: threads, locks, scheduling | `diagram-timelines.md` |
 | Hierarchies: org charts, class trees, mind maps, decision trees | `diagram-trees.md` |
 | A directory listing | `<FileTree>`, not a diagram |
 | Tables, types, protocol headers, registers, arrays | `diagram-structures.md` |
@@ -194,8 +195,8 @@ Steps, links, and the reader's comments use these ids: `<Step focus="http-api st
 - Text becomes an id in lowercase, with letters, digits, and underscores kept and every other run of characters one hyphen: `"Auth service"` → `auth-service`, `"GET /items"` → `get-items`, `"user_id"` → `user_id`. This holds for a shape's label, a labelled start or end, a category's name, an enclosure's title, and a frame's tab and title: `{ tab: "loop", title: "until empty" }` → `loop-until-empty`.
 - An edge joins the ids of its ends with `->`: `http-api->store` above.
 - A record cell or text mark is its parent's id, a dot, and its own: `users.team_id`.
-- An element without text is its call and its count among your calls of that kind: `row-1`, `start-1`, `record-1`, `enclosure-1`, `frame-1`, `sequence-1`.
-- What a sequence or a tree makes has its owner's id and a suffix, such as `api-lifeline` or `platform-tree`.
+- An element without text is its call and its count among your calls of that kind: `row-1`, `start-1`, `record-1`, `enclosure-1`, `frame-1`, `sequence-1`, `timeline-1`.
+- What a sequence, a tree, or a timeline makes has its owner's id and a suffix, such as `api-lifeline`, `platform-tree`, or `worker-1-parse`.
 - Repeated ids get a number: `box`, `box-2`.
 
 Set `id` when prose, a link, or a `Ref` points at the element, so a new label keeps its address; when the derived id is long or unclear; and when two edges join the same shapes.

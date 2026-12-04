@@ -21,6 +21,7 @@ These ideas add to what a draw program can draw and to what its diagnostics say.
 
 - **More of sequence diagrams.** A sequence also draws found and lost messages, which start or end at the edge of the diagram, messages that create or destroy a participant, and `ref` fragments, which refer to another sequence. See [sequences](diagram-compiler#sequences).
 - **Stricter reply matching.** The compiler matches replies to calls more strictly. `REPLY_WITHOUT_CALL` and the activation bars use one matching, so the ends of the bars change too. See [sequences](diagram-compiler#sequences).
+- **Nested and gapped timelines.** A span nests inside a longer span on its lane, drawn one level deeper, for a call stack; and a timeline's axis skips long idle stretches. See [timelines](diagram-compiler#timelines).
 - **Arrowheads for class and ER diagrams.** The end of an edge can have a hollow triangle, a filled or hollow diamond, or a crow's foot. See [arrowheads](diagram-compiler#arrowheads).
 - **Braces.** A brace is an edge style, as in `d.line(a, b, { style: "brace" })`. Labels, steps, and checks work on a brace as on every edge. See [edges](diagram-compiler#edges).
 - **Swimlanes.** The diagram reference shows swimlanes as a grid with a title on each row. A call for swimlanes is added only when the pattern is not enough. See [the scene](diagram-compiler#the-scene).

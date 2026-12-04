@@ -269,6 +269,23 @@ export class DiagramBuilder {
     ];
     return sequence(this.#scene, call, p, m, o, this.#name("sequence"));
   }
+  /** A timeline lane's header: its label, with an optional icon left of it. */
+  lane(label: string, options: LaneOptions = {}): Node {
+    return this.#shape(signatures.lane, "lane", label, options);
+  }
+  /**
+   * A timeline: lanes in a column, time running right, and spans, values, events, and flows
+   * at their times. Returns the row that holds it, which can be placed like any other element.
+   */
+  timeline(lanes: TimelineLane[], entries: TimelineEntry[], options: TimelineOptions = {}): Grid {
+    const call = this.#check(signatures.timeline);
+    const [l, e, o] = call.args([lanes, entries, options]) as [
+      TimelineLane[],
+      TimelineEntry[],
+      TimelineOptions,
+    ];
+    return timeline(this.#scene, call, l, e, o, this.#name("timeline"));
+  }
   /**
    * A tree of lines from the root to its subtrees. A child is a node, `[node, children]`, or
    * `{ node, edge, children }`; returns the outermost row or column.

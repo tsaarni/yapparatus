@@ -50,6 +50,7 @@ Every codebase document has a context diagram and a module map on its overview p
 | What is around the program? | The program in the middle, with the users and systems it talks to around it |
 | What are the parts? | Modules as shapes inside an enclosure for the program, with their dependencies as edges |
 | What happens on a request? | A sequence with steps, in `docs/diagram-sequences.md` |
+| What runs concurrently, and what waits for what? | A timeline with steps, in `docs/diagram-timelines.md` |
 | What does the data look like? | Records with their fields, in `docs/diagram-structures.md` |
 | How are the types related? | A class tree, in `docs/diagram-trees.md`, or records with edges for references |
 

@@ -20,6 +20,7 @@ test("the diagram reference has pages with examples", () => {
   assert.deepEqual(pages.sort(), [
     "diagram-sequences.md",
     "diagram-structures.md",
+    "diagram-timelines.md",
     "diagram-trees.md",
     "diagrams.md",
   ]);
