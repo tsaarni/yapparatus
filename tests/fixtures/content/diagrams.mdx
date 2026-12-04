@@ -202,3 +202,20 @@ Fixture page for browser tests. It draws one figure of each form in the diagram 
     d.box("Security"),
   ])
 }} />
+
+<Diagram id="mutex-timeline" caption="Two workers take turns on a mutex." draw={(d) => {
+  const w1 = d.lane("Worker 1")
+  const w2 = d.lane("Worker 2")
+  const mu = d.lane("mutex", { icon: "lock" })
+  const cs1 = { on: w1, from: 0, to: 3, label: "critical section" }
+  const cs2 = { on: w2, from: 3, to: 6, label: "critical section" }
+  d.timeline([w1, w2, mu], [
+    cs1, cs2,
+    { on: w1, at: 5, label: "exit" },
+    { on: w2, from: 0, to: 1, label: "ready", state: "ready" },
+    { on: w2, from: 1, to: 3, label: "wait", state: "waiting" },
+    { on: mu, from: 0, to: 3, value: "W1" },
+    { on: mu, from: 3, to: 6, value: "W2" },
+    { from: cs1, to: cs2, label: "wake" },
+  ], { unit: "ms" })
+}} />

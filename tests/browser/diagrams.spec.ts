@@ -39,6 +39,7 @@ test("every diagram form compiles without diagnostics and draws in the browser",
     "report-flow",
     "service-grid",
     "team-tree",
+    "mutex-timeline",
   ];
   for (const id of forms)
     await expect(page.locator(`figure#${id} svg [data-element-id]`).first()).toBeVisible();
@@ -62,6 +63,10 @@ test("every diagram form compiles without diagnostics and draws in the browser",
     ),
   ).toHaveCount(2);
   await expect(page.locator('figure#team-tree [data-element-id*="->"]')).toHaveCount(7);
+  const entry = (id: string) => page.locator(`figure#mutex-timeline [data-element-id="${id}"]`);
+  await expect(entry("worker-2-wait").locator("path")).toHaveCount(1);
+  await expect(entry("worker-2-ready").locator("rect[stroke-dasharray]")).toHaveCount(1);
+  await expect(entry("mutex-w1").locator("polygon")).toBeVisible();
   const heads = (id: string) =>
     page.locator(`figure#request-sequence [data-element-id="${id}"] :is(polygon, polyline)`);
   await expect(heads("get-item")).toHaveCount(1);
