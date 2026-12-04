@@ -93,8 +93,8 @@ test("reading layout: contents, text column, wide figures, and resized chat", as
   const menu = selectionMenu(page);
   await expect(menu).toBeVisible();
   const popup = await menu.boundingBox();
-  const heading = await page.locator("article h1").boundingBox();
-  expect(popup && heading && popup.y >= heading.y + heading.height).toBeTruthy();
+  const lead = await page.locator("article [data-lead]").boundingBox();
+  expect(popup && lead && popup.y + popup.height <= lead.y).toBeTruthy();
   await page.keyboard.press("Escape");
 
   await page.locator(".masthead").getByRole("button", { name: "Chat", exact: true }).click();

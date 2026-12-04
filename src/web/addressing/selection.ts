@@ -268,7 +268,10 @@ export interface SelectionMenu {
   y: number;
 }
 
-/** Track text selections inside the article and where to show the selection menu. */
+/**
+ * Track text selections inside the article. The menu shows above the selection, over text already
+ * read, and below it only when the header leaves no room.
+ */
 export function useSelectionMenu(enabled: boolean) {
   const [menu, setMenu] = useState<SelectionMenu>();
   useEffect(() => {
@@ -300,25 +303,12 @@ export function useSelectionMenu(enabled: boolean) {
         dismiss();
         return;
       }
-      const backwards =
-        selection.focusNode === range.startContainer && selection.focusOffset === range.startOffset;
-      const anchor = backwards ? first : last;
       const articleRect = article.getBoundingClientRect();
       const minX = Math.max(12, articleRect.left);
       const maxX = Math.max(minX, Math.min(window.innerWidth - 100, articleRect.right - 88));
-      let x = Math.max(minX, Math.min(anchor.right - 44, maxX));
-      let y = anchor.bottom + 8;
-      const panel = document.querySelector(".chat");
-      const availableRight = panel ? panel.getBoundingClientRect().left : window.innerWidth;
-      const container = range.commonAncestorContainer;
-      const inCode = (container instanceof Element ? container : container.parentElement)?.closest(
-        "[data-file]",
-      );
-      if (!inCode && anchor.right + 112 <= availableRight) {
-        x = anchor.right + 12;
-        y = anchor.bottom - 36;
-      }
-      if (y + 40 > viewportHeight - 12) y = first.top - 48;
+      const x = Math.max(minX, Math.min(first.left, maxX));
+      let y = first.top - 48;
+      if (y < 64) y = last.bottom + 8;
       y = Math.max(64, Math.min(y, viewportHeight - 52));
       setMenu({ range: range.cloneRange(), x, y });
     };
