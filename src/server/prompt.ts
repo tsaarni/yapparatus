@@ -38,6 +38,10 @@ export const pictureErrors = {
   badPath: () =>
     "Ask for a figure as /-/api/figures/<page>/<figure>, from its address /<page>#<figure>.",
   badIds: () => "ids is true or false.",
+  badTheme: () => "theme is light or dark.",
+  badFormat: () => "format is png or svg.",
+  badWidth: (min: number, max: number) =>
+    `width is a whole number of pixels from ${min} to ${max}.`,
   noPage: (page: string) =>
     `There is no page /${page} in the document. A figure's address is /<page>#<figure>, as in links.`,
   noFigure: (address: string, figures: string[]) =>
@@ -48,6 +52,8 @@ export const pictureErrors = {
     } Only a <Diagram> or <Chart> with an id has a picture.`,
   chartIds: (address: string) =>
     `${address} is a chart, and ids label the elements of a diagram. Ask again without ids.`,
+  chartTheme: (address: string) =>
+    `${address} is a chart, and charts have light pictures only. Ask again without a theme.`,
   notDrawn: (address: string) =>
     `${address} could not be drawn. Check the document, fix the figure's errors, and ask again:\n\n${checkCommand()}`,
   notCompiled: (page: string, message: string) =>

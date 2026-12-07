@@ -58,6 +58,10 @@ test("a picture that cannot be drawn answers with what to do", async ({ request 
   );
   expect(await error("no-such-page/flow", 404)).toContain("There is no page /no-such-page");
   expect(await error("second-page/step-flow?ids=yes", 400)).toContain("true or false");
+  expect(await error("second-page/step-flow?theme=sepia", 400)).toContain("light or dark");
+  expect(await error("second-page/step-flow?format=jpg", 400)).toContain("png or svg");
+  expect(await error("second-page/step-flow?width=8", 400)).toContain("from 16 to 4096");
+  expect(await error("charts/latency?theme=dark", 400)).toContain("light pictures only");
 });
 
 test("the picture is of the page as it is on disk, right after an edit", async ({ request }) => {
@@ -88,6 +92,14 @@ test("the agent saves a picture in the file it names", async () => {
   );
   expect(drawn.stderr).toBe("");
   expect(pngSize(readFileSync(chart)).width).toBeGreaterThan(0);
+  const dark = path.join(root, "step-flow.svg");
+  const exported = await runCommand(
+    `import { savePicture } from "yapparatus/agent"; await savePicture("/second-page#step-flow", ${JSON.stringify(dark)}, { theme: "dark", width: 400 });`,
+  );
+  expect(exported.stderr).toBe("");
+  expect(readFileSync(dark, "utf8")).toMatch(
+    /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]* width="400"/,
+  );
   const failed = await runCommand(
     'import { savePicture } from "yapparatus/agent"; await savePicture("/charts#latency", "chart.png", { ids: true });',
   );

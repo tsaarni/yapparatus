@@ -16,7 +16,7 @@ The server has an HTTP API under `/-/api`, which the web app and the agent libra
 | [`GET /diagnostics`](#read-the-diagnostics) | Reads every diagnostic, once the checks of recent edits are done | `200` with the diagnostics |
 | [`POST /diagnostics`](#report-diagnostics) | Adds what a browser found in one revision of a page, or in a reply | `204` |
 | [`GET /files/{directory}/{path}`](#read-an-external-file) | Reads an external file, highlighted | `200` with the file |
-| [`GET /figures/{page}/{figure}`](#read-a-picture) | Draws a diagram or a chart as a picture | `200` with a PNG image |
+| [`GET /figures/{page}/{figure}`](#read-a-picture) | Draws a diagram or a chart as a picture | `200` with a PNG or SVG image |
 
 </Table>
 
@@ -416,13 +416,16 @@ GET /-/api/files/app/src/server.ts HTTP/1.1
 
 ### Read a picture
 
-`GET /-/api/figures/{page}/{figure}` draws a diagram or a chart as a PNG image in the light theme. The path is the figure's address, `/{page}#{figure}`, with the figure id as the last segment. [The server](server#pictures) describes how. <Ref to="api-figure-parameters" /> lists the parameters.
+`GET /-/api/figures/{page}/{figure}` draws a diagram or a chart as a PNG or SVG image. The path is the figure's address, `/{page}#{figure}`, with the figure id as the last segment. [The server](server#pictures) describes how. <Ref to="api-figure-parameters" /> lists the parameters.
 
 <Table id="api-figure-parameters" caption="The parameters of GET /-/api/figures/{page}/{figure}.">
 
 | Parameter | Values | Effect |
 |---|---|---|
 | `ids` | `true` or `false` | With `true`, labels each element of a diagram with its id and outlines the elements that diagnostics name. A chart has no elements, so `ids` on a chart returns `400` |
+| `theme` | `light` (the default) or `dark` | The theme a diagram is painted in. A chart is drawn in the light theme only, so `dark` on a chart returns `400` |
+| `format` | `png` (the default) or `svg` | The image's format and `Content-Type`: `image/png` or `image/svg+xml` |
+| `width` | A whole number of pixels from 16 to 4096 | The image's width; the height keeps the picture's proportions. Without it, an SVG has the picture's size in units and a PNG two pixels per unit |
 
 </Table>
 

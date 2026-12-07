@@ -33,8 +33,8 @@ import type { Measure } from "../../figure/font.ts";
 import { authorFunction, timedOut, withTimeLimit } from "../author-function.ts";
 import type { ExternalFiles, SourceFile } from "../external-files.ts";
 import { fontExtent, fontMeasure } from "../font-measure.ts";
+import { chartPaint, chartType, chartWidth } from "../paints.ts";
 import { revision } from "../revision.ts";
-import { chartPaint, chartType, chartWidth } from "../theme-values.ts";
 import { codeLanguageOf, contentIssues } from "./conventions.ts";
 import { excerptFiles } from "./excerpts.ts";
 

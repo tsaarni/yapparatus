@@ -167,18 +167,24 @@ export async function checkDocument(): Promise<DocumentDiagnostics> {
 }
 
 /**
- * Save the diagram or chart at `/page#figure` as a light-theme PNG at `file`, which the caller
- * removes. `ids` labels a diagram's elements with their ids and outlines those diagnostics name.
+ * Save the figure at `/page#figure` as a PNG or SVG at `file`, by its extension. Options: a
+ * diagram's `theme` (light by default) and `ids`, and a `width` in pixels that the height follows.
  */
 export async function savePicture(
   address: string,
   file: string,
-  options: { ids?: boolean } = {},
+  options: { theme?: "light" | "dark"; ids?: boolean; width?: number } = {},
 ): Promise<void> {
+  const format = /\.(svg|png)$/i.exec(file)?.[1]?.toLowerCase();
+  if (!format)
+    throw new Error(`${file} does not end in .png or .svg, so it names no picture format.`);
   const [page = "", figure = ""] = address.replace(/^\//, "").split("#");
   const resource = `${apiPrefix}/figures/${page}/${encodeURIComponent(figure)}`;
-  const query = options.ids ? "?ids=true" : "";
-  const response = await call(`${findServer().url}${resource}${query}`, {}, requestWait);
+  const query = new URLSearchParams({ format });
+  if (options.theme) query.set("theme", options.theme);
+  if (options.ids) query.set("ids", "true");
+  if (options.width !== undefined) query.set("width", String(options.width));
+  const response = await call(`${findServer().url}${resource}?${query}`, {}, requestWait);
   if (!response.ok) throw await failure(response);
   writeFileSync(file, new Uint8Array(await response.arrayBuffer()));
 }

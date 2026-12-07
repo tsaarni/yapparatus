@@ -5,14 +5,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fontMeasure, textOutline } from "../../../src/compiler/font-measure.ts";
-import { lightPaint } from "../../../src/compiler/theme-values.ts";
+import { paints } from "../../../src/compiler/paints.ts";
 import type { DiagramBuilder } from "../../../src/diagram/builder.ts";
 import { compileFigure, type Figure } from "../../../src/diagram/figure.ts";
 import { type PictureOptions, pictureOf } from "../../../src/diagram/picture.ts";
 import type { Measure } from "../../../src/figure/font.ts";
 import { fixedIcons } from "./fixed-icons.ts";
 
-const lightColors = lightPaint.colors;
+const lightColors = paints.light.colors;
 
 /** 7 units per character: deterministic stand-in for font measurement. */
 const measure: Measure = (text) => text.length * 7;
@@ -24,7 +24,7 @@ const outline = (text: string, _font: unknown, x: number, y: number) => `M${x} $
 function draw(figure: Figure, options: PictureOptions = {}) {
   const drawing = compileFigure(figure, lookups);
   assert.equal(drawing.ok, true, JSON.stringify(drawing.diagnostics));
-  return pictureOf(drawing, options, { measure, outline }, lightPaint);
+  return pictureOf(drawing, options, { measure, outline }, paints.light);
 }
 
 /** The ids of the elements a picture draws. */
@@ -101,7 +101,7 @@ test("a decision, a start, and an end have their calls' names and draw as before
     drawing.nodes.map((n) => n.shape),
     ["start", "decision", "end"],
   );
-  const { svg } = pictureOf(drawing, {}, { measure, outline }, lightPaint);
+  const { svg } = pictureOf(drawing, {}, { measure, outline }, paints.light);
   const { text, surfaceRaised, borderControl } = lightColors;
   assert.deepEqual(
     [...svg.matchAll(/<g data-element-id=.*?<\/g>/g)].map((m) => m[0]),
@@ -325,7 +325,12 @@ test("text is drawn as outlines from the web app's font files", () => {
   const { measure: fontWidth } = fontMeasure();
   const figure: Figure = { draw: (d) => void d.box("Outline"), steps: [], build: false };
   const drawing = compileFigure(figure, { measure: fontWidth, icons: fixedIcons });
-  const { svg } = pictureOf(drawing, {}, { measure: fontWidth, outline: textOutline }, lightPaint);
+  const { svg } = pictureOf(
+    drawing,
+    {},
+    { measure: fontWidth, outline: textOutline },
+    paints.light,
+  );
   assert.doesNotMatch(svg, /<text/);
   assert.match(svg, /<path d="M[^"]*Q[^"]*" fill="#11141b"\/>/);
 });

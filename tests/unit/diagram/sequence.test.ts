@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lightPaint } from "../../../src/compiler/theme-values.ts";
+import { paints } from "../../../src/compiler/paints.ts";
 import { DiagramBuilder } from "../../../src/diagram/builder.ts";
 import { compile } from "../../../src/diagram/compile/compile.ts";
 import {
@@ -259,7 +259,7 @@ function states(out: ReturnType<typeof stepped>, focus: string[][], ids: string[
 function pictured(out: ReturnType<typeof stepped>): string[] {
   const outline = (text: string, _font: unknown, x: number, y: number) =>
     `M${x} ${y}h${text.length}`;
-  const { svg } = pictureOf(out, {}, { measure, outline }, lightPaint);
+  const { svg } = pictureOf(out, {}, { measure, outline }, paints.light);
   return [...svg.matchAll(/<g data-element-id="([^"]+)"/g)].map((m) => m[1] as string);
 }
 
@@ -398,9 +398,9 @@ test("a fragment with a category is drawn in its color", () => {
   assert.deepEqual(out.legend, [{ name: "New", id: "new", slot: 1, elements: ["opt"] }]);
   const outline = (text: string, _font: unknown, x: number, y: number) =>
     `M${x} ${y}h${text.length}`;
-  const { svg } = pictureOf(out, {}, { measure, outline }, lightPaint);
+  const { svg } = pictureOf(out, {}, { measure, outline }, paints.light);
   const frame = /<g data-element-id="opt"[^>]*>(.*?)<\/g>/.exec(svg)?.[1] ?? "";
-  assert.match(frame, new RegExp(`stroke="${lightPaint.colors.category1}"`));
+  assert.match(frame, new RegExp(`stroke="${paints.light.colors.category1}"`));
 });
 
 test("reply and async set a message's line and head, and an explicit dashed overrides the line", () => {

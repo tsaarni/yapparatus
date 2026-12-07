@@ -8,7 +8,11 @@ import { compile } from "@mdx-js/mdx";
 import type { DrawnChart } from "../../../../src/chart/picture.ts";
 import type { ExternalFiles } from "../../../../src/compiler/external-files.ts";
 import { charts, pageCharts } from "../../../../src/compiler/stages/charts.ts";
-import { chartPicture, chartPictureSvg } from "../../../../src/server/resources/figures.ts";
+import { chartPicture } from "../../../../src/server/resources/figures.ts";
+
+/** A chart's picture as SVG text. */
+const chartPictureSvg = (drawing: DrawnChart) =>
+  new TextDecoder().decode(chartPicture(drawing, "svg").data);
 
 /** The drawings of a page's charts, compiled with the chart stage, by id. */
 async function drawings(source: string) {
@@ -63,7 +67,7 @@ test("a chart's picture has no text, no CSS colors, and its legend", async () =>
 
 test("a chart's picture is a PNG at twice the drawing's size", async () => {
   const drawing = (await drawings(page)).get("share") as DrawnChart;
-  const png = Buffer.from(chartPicture(drawing));
+  const png = Buffer.from(chartPicture(drawing, "png").data);
   assert.equal(png.subarray(1, 4).toString(), "PNG");
   assert.equal(png.readUInt32BE(16), Number(drawing.svg.getAttribute("width")) * 2);
   assert.ok(png.readUInt32BE(20) > Number(drawing.svg.getAttribute("height")) * 2);

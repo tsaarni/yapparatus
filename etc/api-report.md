@@ -946,7 +946,7 @@ export interface ReportedDiagnostic extends Diagnostic {
   address?: string;
 }
 
-export const savePicture: (address: string, file: string, options?: { ids?: boolean; }) => Promise<void>;
+export const savePicture: (address: string, file: string, options?: { theme?: "dark" | "light"; ids?: boolean; width?: number; }) => Promise<void>;
 
 export const sendReply: () => Promise<void>;
 

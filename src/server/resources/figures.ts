@@ -1,17 +1,24 @@
 /**
- * Pictures of figures: GET /-/api/figures/{page}/{figure} answers with a PNG of a diagram or chart
- * in the light theme, a diagram optionally with element ids, so an agent can look at what it drew.
+ * Pictures of figures: GET /-/api/figures/{page}/{figure} answers with a PNG or SVG of a diagram or
+ * chart, a diagram in the light or dark theme and optionally with element ids.
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { Resvg } from "@resvg/resvg-js";
 import type { ViteDevServer } from "vite";
 import { chartPictureOf, type DrawnChart } from "../../chart/picture.ts";
 import { fontMeasure, textOutline } from "../../compiler/font-measure.ts";
 import { compilePage } from "../../compiler/page.ts";
+import { chartPaint, paints } from "../../compiler/paints.ts";
+import {
+  encodePicture,
+  type PictureFile,
+  type PictureFormat,
+  pictureFormats,
+  pictureWidth,
+} from "../../compiler/picture-file.ts";
 import { drawingFont } from "../../compiler/stages/charts.ts";
 import { pageFigures } from "../../compiler/stages/diagrams.ts";
-import { chartPaint, lightPaint } from "../../compiler/theme-values.ts";
+import { type PictureTheme, pictureThemes } from "../../compiler/theme-values.ts";
 import type { CompiledDiagram } from "../../diagram/drawing.ts";
 import { pictureOf } from "../../diagram/picture.ts";
 import { createLogger } from "../../protocol/log.ts";
@@ -20,35 +27,26 @@ import { HttpError, type Router } from "../router.ts";
 
 const log = createLogger("figures");
 
-/** Pixels per drawing unit: small text stays legible to a model. */
-export const pictureScale = 2;
-
 /** The fonts a picture's text is measured and outlined with. */
 const pictureFonts = () => ({ measure: fontMeasure().measure, outline: textOutline });
 
-/** An SVG picture as PNG, at `pictureScale` pixels per unit. */
-function png(svg: string): Uint8Array {
-  return new Resvg(svg, {
-    fitTo: { mode: "zoom", value: pictureScale },
-    font: { loadSystemFonts: false },
-  })
-    .render()
-    .asPng();
+/** A diagram's picture in a theme and format, optionally with its element ids. */
+export function diagramPicture(
+  drawing: CompiledDiagram,
+  options: { ids: boolean; theme: PictureTheme; format: PictureFormat; width: number | undefined },
+): PictureFile {
+  const picture = pictureOf(drawing, { ids: options.ids }, pictureFonts(), paints[options.theme]);
+  return encodePicture(picture, options.format, options.width);
 }
 
-/** A diagram's picture as PNG. */
-export function diagramPicture(drawing: CompiledDiagram, options: { ids: boolean }): Uint8Array {
-  return png(pictureOf(drawing, options, pictureFonts(), lightPaint).svg);
-}
-
-/** A chart's picture as SVG, from the drawing the page compiler checked. */
-export function chartPictureSvg(drawing: DrawnChart): string {
-  return chartPictureOf(drawing, pictureFonts(), drawingFont(), chartPaint).svg;
-}
-
-/** A chart's picture as PNG. */
-export function chartPicture(drawing: DrawnChart): Uint8Array {
-  return png(chartPictureSvg(drawing));
+/** A chart's picture in the light theme, from the drawing the page compiler checked. */
+export function chartPicture(
+  drawing: DrawnChart,
+  format: PictureFormat,
+  width?: number,
+): PictureFile {
+  const picture = chartPictureOf(drawing, pictureFonts(), drawingFont(), chartPaint);
+  return encodePicture(picture, format, width);
 }
 
 /** Serves `/-/api/figures`, compiling a page first when its drawings are out of date. */
@@ -74,6 +72,17 @@ export class FiguresResource {
       const ids = query.get("ids");
       if (ids !== null && ids !== "true" && ids !== "false")
         throw new HttpError(400, pictureErrors.badIds());
+      const theme = (query.get("theme") ?? "light") as PictureTheme;
+      if (!pictureThemes.includes(theme)) throw new HttpError(400, pictureErrors.badTheme());
+      const format = (query.get("format") ?? "png") as PictureFormat;
+      if (!pictureFormats.includes(format)) throw new HttpError(400, pictureErrors.badFormat());
+      const widthText = query.get("width");
+      const width = widthText === null ? undefined : Number(widthText);
+      if (
+        width !== undefined &&
+        !(Number.isInteger(width) && width >= pictureWidth.min && width <= pictureWidth.max)
+      )
+        throw new HttpError(400, pictureErrors.badWidth(pictureWidth.min, pictureWidth.max));
       const figures = await this.figuresOf(page);
       if (!figures) throw new HttpError(404, pictureErrors.noPage(page));
       const diagram = figures.diagrams.get(id);
@@ -84,15 +93,17 @@ export class FiguresResource {
           pictureErrors.noFigure(address, [...figures.diagrams.keys(), ...figures.charts.keys()]),
         );
       if (!diagram && ids !== null) throw new HttpError(400, pictureErrors.chartIds(address));
+      if (!diagram && theme !== "light")
+        throw new HttpError(400, pictureErrors.chartTheme(address));
       const drawing = figures.charts.get(id);
       if (diagram ? !diagram.ok : !drawing?.svg)
         throw new HttpError(422, pictureErrors.notDrawn(address));
       const started = performance.now();
-      const data = diagram
-        ? diagramPicture(diagram, { ids: ids === "true" })
-        : chartPicture(drawing as DrawnChart);
+      const file = diagram
+        ? diagramPicture(diagram, { ids: ids === "true", theme, format, width })
+        : chartPicture(drawing as DrawnChart, format, width);
       log.debug(`${address}: ${Math.round(performance.now() - started)} ms`);
-      return { status: 200, content: { type: "image/png", data } };
+      return { status: 200, content: { type: file.type, data: file.data } };
     });
   }
 

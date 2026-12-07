@@ -5,10 +5,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { loadThemes } from "../../../../src/compiler/theme-values.ts";
+import { themes } from "../../../../src/compiler/paints.ts";
 
 /** The dark and light themes' roles, from the real theme file. */
-const { theme, lightTheme } = await loadThemes();
+const { theme, lightTheme } = themes;
 
 /** Each theme, in each condition its values change for: [roles, condition]. */
 const modes = {

@@ -45,7 +45,7 @@ The agent runs in its own terminal, and the server does not start it. The agent 
 | [`waitForMessage()`](#waitformessage) | [`GET /chat`](rest-api#read-the-chat) with `wait`, repeated | `messages`, `diagnostics`, `prompt` |
 | [`sendReply()`](#sendreply) | [`POST /chat`](rest-api#add-a-message) with MDX from stdin | Nothing |
 | [`checkDocument()`](#checkdocument) | [`GET /diagnostics`](rest-api#read-the-diagnostics) | `diagnostics`, `unchecked`, `prompt` |
-| [`savePicture(address, file, options?)`](#savepicture) | [`GET /figures/…`](rest-api#read-a-picture) | Nothing. It writes a PNG file |
+| [`savePicture(address, file, options?)`](#savepicture) | [`GET /figures/…`](rest-api#read-a-picture) | Nothing. It writes a PNG or SVG file |
 
 </Table>
 
@@ -85,7 +85,7 @@ The server [checks the reply](server#reply-checks) before it stores it. A refuse
 
 ## savePicture
 
-`savePicture(address, file, options?)` saves a diagram's or a chart's picture as a PNG in the file that the agent names. The address is the figure's `/page#figure`. With `{ ids: true }`, a diagram's picture labels each element with its id and outlines the elements that diagnostics name; a chart has no elements to label, so it takes no options. The agent opens the file as an image and deletes it afterwards. The picture shows what no diagnostic covers, such as a layout that is valid but hard to read, so the start prompt asks the agent to look after it changes a diagram or a chart and the check is clean, and to stop once the drawing reads clearly.
+`savePicture(address, file, options?)` saves a diagram's or a chart's picture in the file that the agent names, as a PNG or an SVG by the file's extension. The address is the figure's `/page#figure`. With `{ ids: true }`, a diagram's picture labels each element with its id and outlines the elements that diagnostics name. With `{ theme: "dark" }`, a diagram is painted in the dark theme, for a repository that shows a picture for each color scheme. With `{ width }`, the picture is that many pixels wide and its height follows. A chart has no elements to label and only a light picture, so it takes only `width`. The agent opens the file as an image and deletes it afterwards. The picture shows what no diagnostic covers, such as a layout that is valid but hard to read, so the start prompt asks the agent to look after it changes a diagram or a chart and the check is clean, and to stop once the drawing reads clearly.
 
 ## Prompts
 
