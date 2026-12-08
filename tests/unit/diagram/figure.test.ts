@@ -108,7 +108,8 @@ test("step-only elements: unused ones and those a step shows on top of each othe
   assert.deepEqual(together.diagnostics, [
     {
       code: "NODE_OVERLAP",
-      message: "one and two overlap, and step 2 shows both. Adjust the placement or the gaps.",
+      message:
+        "one and two overlap by 92 × 34.56. Move two right 108 or down 51, or one the other way, to leave a 16-unit gap. Step 2 shows both.",
       ids: ["one", "two"],
     },
   ]);
@@ -184,7 +185,7 @@ test("a step that shows a step-only enclosure checks the step-only shapes and ed
     {
       code: "ENCLOSURE_INTRUSION",
       message:
-        "aside is not a member of only-a but overlaps its boundary. Move it out, or add it to the members. Step 3 shows both.",
+        "aside is not a member of only-a but overlaps its boundary by 64 × 7.28. Move it right 120 or down 24 to clear only-a, or add it to the members. Step 3 shows both.",
       ids: ["aside", "only-a"],
     },
   ]);
@@ -220,22 +221,32 @@ test("build without steps is reported", () => {
   );
 });
 
-test("a drawing too wide to fit when shrunk is DIAGRAM_SCROLLS", () => {
+test("a drawing too wide to read is DIAGRAM_TOO_WIDE, and cutting what it says fixes it", () => {
   const wide = (gap: number) => (d: DiagramBuilder) => {
     d.row([d.box("A"), d.box("B")], { gap });
   };
-  const fits = compileFigure({ draw: wide(1000), steps: [], build: false }, lookups);
-  assert.ok(fits.viewBox.width * 0.75 <= 960);
+  const fits = compileFigure({ draw: wide(800), steps: [], build: false }, lookups);
+  assert.ok(fits.viewBox.width <= 1077);
   assert.deepEqual(fits.diagnostics, []);
   const out = compileFigure({ draw: wide(1200), steps: [], build: false }, lookups);
   const width = out.viewBox.width;
   assert.deepEqual(out.diagnostics, [
     {
-      code: "DIAGRAM_SCROLLS",
-      message: `The drawing is ${width} units wide. The widest figure area fits 960 at full size and 1280 when shrunk, so readers must scroll sideways. Stack rows into columns or shorten labels.`,
-      ids: [],
+      code: "DIAGRAM_TOO_WIDE",
+      message: `The drawing is ${width} units wide, so it shows at 75% and 11-unit text shows at 8.3 px. Cut ${width - 970} units to show it at full size (970), or at least ${width - 1077} to stay readable (1077). Past 1293 the figure also scrolls sideways. Past the limit: b. Stack rows into columns or shorten labels.`,
+      ids: ["b"],
     },
   ]);
+  const cut = compileFigure(
+    { draw: wide(1200 - (width - 1077)), steps: [], build: false },
+    lookups,
+  );
+  assert.deepEqual(cut.diagnostics, []);
+  const narrow = compileFigure({ draw: wide(800), steps: [], build: false }, lookups, 926);
+  assert.deepEqual(
+    narrow.diagnostics.map((d) => [d.code, d.ids]),
+    [["DIAGRAM_TOO_WIDE", ["b"]]],
+  );
 });
 
 /** Three shapes in a row joined by arrows, a database below, and an enclosure around two. */

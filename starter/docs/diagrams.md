@@ -396,7 +396,7 @@ To tell the story: start with the whole cast; revisit an element when the story 
 
 ## Size
 
-Figures are at least as wide as the text column, 560 units, and grow to the right. Keep a diagram under about 960 units, the most a page shows at natural size, by stacking rows into columns. Past 1280 units the reader must scroll.
+Figures are at least as wide as the text column, 560 units, and grow to the right. Keep a diagram under 970 units, the most a page shows at natural size, by stacking rows into columns. Past 1077 units its text shrinks below a readable size, and past 1293 the reader must scroll.
 
 ## Checklist
 

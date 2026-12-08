@@ -763,7 +763,7 @@ test("a multi-line label is checked with its full height and quoted on one line"
   assert.deepEqual(overlaps("short"), []);
   const hits = overlaps("one\ntwo\nthree");
   assert.equal(hits.length, 1);
-  assert.match(hits[0]?.message ?? "", /label "one two three" intersects top/);
+  assert.match(hits[0]?.message ?? "", /label "one two three" overlaps top by/);
 });
 
 test("sequence message labels break lines like edge labels", () => {
@@ -2148,5 +2148,110 @@ test("a step-only enclosure is not checked against step-only shapes and edges", 
       ["ENCLOSURE_TITLE_CROSSED", ["over", "only-b"]],
       ["ENCLOSURE_INTRUSION", ["other", "only-b"]],
     ],
+  );
+});
+
+/** The message of the first diagnostic with `code`. */
+function messageOf(out: ReturnType<typeof compile>, code: string): string {
+  const found = out.diagnostics.find((x) => x.code === code);
+  assert.ok(found, `expected ${code} in ${codes(out).join(", ")}`);
+  return found.message;
+}
+
+test("moving a shape by what NODE_OVERLAP says clears it and leaves the gap", () => {
+  const draw = (x: number) => {
+    const scene = new Scene();
+    const d = new DiagramBuilder(scene);
+    d.place(d.box("A"), { at: [0, 0] });
+    d.place(d.box("B"), { at: [x, 10] });
+    return compile(scene, lookups);
+  };
+  const by = Number(/Move b right (\d+)/.exec(messageOf(draw(40), "NODE_OVERLAP"))?.[1]);
+  const out = draw(40 + by);
+  assert.deepEqual(codes(out), []);
+  const [a, b] = out.nodes.map((n) => n.rect);
+  assert.equal(round((b?.x ?? 0) - ((a?.x ?? 0) + (a?.width ?? 0))), 16);
+});
+
+test("the route a crossing suggests clears the edge without a new problem", () => {
+  const cases: Array<[string, (d: DiagramBuilder, route?: Route) => void]> = [
+    [
+      "EDGE_NODE_INTERSECTION",
+      (d, route) => {
+        const [a, b, c] = [d.box("A"), d.box("B"), d.box("C")];
+        d.place(a, { at: [0, 0] });
+        d.place(b, { at: [200, 0] });
+        d.place(c, { at: [400, 0] });
+        d.arrow(a, c, { route: route ?? "straight" });
+      },
+    ],
+    [
+      "EDGE_NODE_INTERSECTION",
+      (d, route) => {
+        const [a, b, c] = [d.box("A"), d.box("B"), d.box("C")];
+        d.place(a, { at: [0, 0] });
+        d.place(b, { at: [200, 0] });
+        d.place(c, { at: [200, 200] });
+        d.arrow(a, c, { route: route ?? "hv" });
+      },
+    ],
+    [
+      "ENCLOSURE_TITLE_CROSSED",
+      (d, route) => {
+        const [a, c, m] = [d.box("A"), d.box("C"), d.box("Middle")];
+        d.place(a, { at: [0, 0] });
+        d.place(c, { at: [400, 0] });
+        d.place(m, { at: [200, 60] });
+        d.enclose([m], { id: "g", title: "Group" });
+        d.arrow(a, c, { route: route ?? "straight" });
+      },
+    ],
+  ];
+  for (const [code, draw] of cases) {
+    const run = (route?: Route) => {
+      const scene = new Scene();
+      draw(new DiagramBuilder(scene), route);
+      return compile(scene, lookups);
+    };
+    const hint = /\{ (viaX|viaY): (-?\d+) \}/.exec(messageOf(run(), code));
+    assert.ok(hint, `expected a route in the ${code} message`);
+    const value = Number(hint[2]);
+    assert.deepEqual(codes(run(hint[1] === "viaX" ? { viaX: value } : { viaY: value })), []);
+  }
+});
+
+test("a crossing suggests no route through the edge's own ends", () => {
+  const scene = new Scene();
+  const d = new DiagramBuilder(scene);
+  const [a, c, m] = [d.box("A"), d.box("C"), d.box("Middle")];
+  d.place(a, { at: [160, -100] });
+  d.place(c, { at: [160, 200] });
+  d.place(m, { at: [200, 60] });
+  d.enclose([m], { id: "g", title: "Group" });
+  d.arrow(a, c);
+  const message = messageOf(compile(scene, lookups), "ENCLOSURE_TITLE_CROSSED");
+  assert.doesNotMatch(message, /viaX/);
+});
+
+test("showing the labels or setting the width RULER_CROWDED says clears it", () => {
+  const draw = (width: number, top: (i: number) => string | number) => {
+    const scene = new Scene();
+    const d = new DiagramBuilder(scene);
+    d.record([["Word", 32]], { id: "crowded", columns: 32, width, ruler: { top } });
+    return compile(scene, lookups).diagnostics.filter((x) => x.code === "RULER_CROWDED");
+  };
+  const [problem] = draw(320, (i) => 31 - i);
+  const found = /every \d+\w+ label, such as \(i\) => \(i % (\d+).*at least (\d+)\./.exec(
+    problem?.message ?? "",
+  );
+  assert.ok(found);
+  const skip = Number(found[1]);
+  assert.deepEqual(
+    draw(320, (i) => (i % skip ? "" : 31 - i)),
+    [],
+  );
+  assert.deepEqual(
+    draw(Number(found[2]), (i) => 31 - i),
+    [],
   );
 });
