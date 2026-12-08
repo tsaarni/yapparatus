@@ -13,6 +13,32 @@ const writtenByBrowser = String.fromCodePoint(
   ...[0xa0, 0x2009, 0x202f, 0x2212, 0x2026],
 );
 
+/** The weights a build keeps of a variable font: the web app's 400 to 600, and plain bold 700. */
+export const keptWeights = { min: 400, max: 700 } as const;
+
+/** A range of a variation axis. */
+export interface AxisRange {
+  min: number;
+  max: number;
+}
+
+/**
+ * A `wght` axis limited to the kept weights, or undefined when it has none outside them or none
+ * inside them: a font of only other weights is kept whole.
+ */
+export function keptWeightAxis(axis: AxisRange | undefined): AxisRange | undefined {
+  if (!axis) return undefined;
+  const min = Math.max(axis.min, keptWeights.min);
+  const max = Math.min(axis.max, keptWeights.max);
+  if (min > max || (min === axis.min && max === axis.max)) return undefined;
+  return { min, max };
+}
+
+/** A `@font-face` rule with its `font-weight` range set to the weights of a `wght` axis. */
+export function withWeights(rule: string, axis: AxisRange): string {
+  return rule.replace(/font-weight:\s*[^;}]+/i, `font-weight:${axis.min} ${axis.max}`);
+}
+
 /** One `@font-face` rule of a style sheet: its text, family, style, source, and characters. */
 export interface FontFace {
   rule: string;
@@ -79,8 +105,8 @@ export function outputCharacters(bundle: Rollup.OutputBundle): Set<string> {
 }
 
 /**
- * The build plugin that subsets the fonts of every style sheet to the characters of the output.
- * A changed file gets a new name from its new content, so a cached copy is never used for it.
+ * The build plugin that subsets the fonts of every style sheet to the characters of the output
+ * and the kept weights. A changed file gets a new name, so a cached copy is never used for it.
  */
 export function fontSubsets(): Plugin {
   return {
@@ -92,16 +118,17 @@ export function fontSubsets(): Plugin {
         const characters = outputCharacters(bundle);
         const subset = async (font: Uint8Array, face: FontFace) => {
           const glyphs = fontkit.create(Buffer.from(font));
+          if (!("hasGlyphForCodePoint" in glyphs)) return undefined;
           const drawn = [...charactersIn(face.ranges, characters)]
-            .filter(
-              (char) =>
-                "hasGlyphForCodePoint" in glyphs &&
-                glyphs.hasGlyphForCodePoint(char.codePointAt(0) ?? 0),
-            )
+            .filter((char) => glyphs.hasGlyphForCodePoint(char.codePointAt(0) ?? 0))
             .join("");
-          return drawn
-            ? await subsetFont(Buffer.from(font), drawn, { targetFormat: "woff2" })
-            : undefined;
+          if (!drawn) return undefined;
+          const weights = keptWeightAxis(glyphs.variationAxes.wght);
+          const kept = await subsetFont(Buffer.from(font), drawn, {
+            targetFormat: "woff2",
+            ...(weights ? { variationAxes: { wght: weights } } : {}),
+          });
+          return { kept, rule: weights ? withWeights(face.rule, weights) : face.rule };
         };
         const replace = (fileName: string, source: string | Uint8Array | undefined) => {
           const old = bundle[fileName];
@@ -130,15 +157,17 @@ export function fontSubsets(): Plugin {
               (output) => output.type === "asset" && face.url.endsWith(output.fileName),
             );
             if (data) {
-              const kept = await subset(Buffer.from(data, "base64"), face);
-              const url = `data:font/woff2;base64,${kept?.toString("base64")}`;
-              const rule = kept ? face.rule.replace(face.url, url) : "";
+              const done = await subset(Buffer.from(data, "base64"), face);
+              const url = `data:font/woff2;base64,${done?.kept.toString("base64")}`;
+              const rule = done ? done.rule.replace(face.url, url) : "";
               (bundle[sheet] as Rollup.OutputAsset).source = css().replace(face.rule, rule);
             } else if (font?.type === "asset" && typeof font.source !== "string") {
-              const kept = await subset(font.source, face);
-              if (!kept)
-                (bundle[sheet] as Rollup.OutputAsset).source = css().replace(face.rule, "");
-              replace(font.fileName, kept);
+              const done = await subset(font.source, face);
+              (bundle[sheet] as Rollup.OutputAsset).source = css().replace(
+                face.rule,
+                done?.rule ?? "",
+              );
+              replace(font.fileName, done?.kept);
             }
           }
           if (css() !== original) replace(sheet, css());

@@ -335,7 +335,6 @@ const s = stylex.create({
   code: {
     fontFamily: theme.mono,
     fontSize: "0.875em",
-    fontVariantLigatures: "none",
   },
   /**
    * A line spans the block with a gutter a mark colors, at the block's line height so marked lines

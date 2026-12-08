@@ -4,7 +4,8 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fontMeasure, textOutline } from "../../../src/compiler/font-measure.ts";
+import { Resvg } from "@resvg/resvg-js";
+import { fontMeasure, textGlyphs } from "../../../src/compiler/font-measure.ts";
 import { paints } from "../../../src/compiler/paints.ts";
 import type { DiagramBuilder } from "../../../src/diagram/builder.ts";
 import { compileFigure, type Figure } from "../../../src/diagram/figure.ts";
@@ -17,14 +18,16 @@ const lightColors = paints.light.colors;
 /** 7 units per character: deterministic stand-in for font measurement. */
 const measure: Measure = (text) => text.length * 7;
 const lookups = { measure, icons: fixedIcons };
-/** Each text as a marker path, so tests can find where text is drawn. */
-const outline = (text: string, _font: unknown, x: number, y: number) => `M${x} ${y}h${text.length}`;
+/** Each text as one marker glyph, so tests can find where text is drawn. */
+const glyphs = (text: string, _font: unknown, x: number, y: number) => [
+  { key: text, d: `M0 0h${text.length}`, x, y },
+];
 
 /** Compile a figure, which must have no errors, and write its picture in the light theme. */
 function draw(figure: Figure, options: PictureOptions = {}) {
   const drawing = compileFigure(figure, lookups);
   assert.equal(drawing.ok, true, JSON.stringify(drawing.diagnostics));
-  return pictureOf(drawing, options, { measure, outline }, paints.light);
+  return pictureOf(drawing, options, { measure, glyphs }, paints.light);
 }
 
 /** The ids of the elements a picture draws. */
@@ -101,13 +104,13 @@ test("a decision, a start, and an end have their calls' names and draw as before
     drawing.nodes.map((n) => n.shape),
     ["start", "decision", "end"],
   );
-  const { svg } = pictureOf(drawing, {}, { measure, outline }, paints.light);
+  const { svg } = pictureOf(drawing, {}, { measure, glyphs }, paints.light);
   const { text, surfaceRaised, borderControl } = lightColors;
   assert.deepEqual(
     [...svg.matchAll(/<g data-element-id=.*?<\/g>/g)].map((m) => m[0]),
     [
       `<g data-element-id="start-1" data-shape="start"><circle cx="8" cy="27.74" r="8" fill="${text}"/></g>`,
-      `<g data-element-id="ok" data-shape="decision"><polygon points="144,0 184,27.735 144,55.47 104,27.735" fill="${surfaceRaised}" stroke="${borderControl}" stroke-width="1.5" stroke-linejoin="round"/><path d="M133.5 27.74h3" fill="${text}"/></g>`,
+      `<g data-element-id="ok" data-shape="decision"><polygon points="144,0 184,27.735 144,55.47 104,27.735" fill="${surfaceRaised}" stroke="${borderControl}" stroke-width="1.5" stroke-linejoin="round"/><g fill="${text}"><use href="#g0" x="133.5" y="27.74"/></g>`,
       `<g data-element-id="end-1" data-shape="end"><circle cx="282" cy="27.74" r="9.25" fill="none" stroke="${text}" stroke-width="1.5"/><circle cx="282" cy="27.74" r="5" fill="${text}"/></g>`,
     ],
   );
@@ -147,7 +150,7 @@ test("the picture is well formed and draws every shape the figure has", () => {
   assert.ok(clip, "a record with cells clips them");
   assert.match(svg, new RegExp(`clip-path="url\\(#${clip}\\)"`));
   assert.match(svg, /stroke-dasharray="2 3"/);
-  assert.match(svg, /stroke-width="5"[^>]*\/><path d="M[\d.]+ [\d.]+h3"/);
+  assert.match(svg, /stroke-width="5" stroke-linejoin="round"><use href="#g\d+" x="[\d.-]+"/);
   assert.match(svg, /<g data-layer="legend">/);
   assert.ok(
     height > compileFigure({ draw: everything, steps: [], build: false }, lookups).viewBox.height,
@@ -203,7 +206,7 @@ test("a box's icon draws in its label's color, and an icon shape's in its ink, a
       ["30", "30", lightColors.category1, fixedIcons.body("database")],
     ],
   );
-  assert.match(svg, new RegExp(`<path d="M[^"]*" fill="${lightColors.textMuted}"/>`));
+  assert.match(svg, new RegExp(`<g fill="${lightColors.textMuted}"><use href="#g\\d+"`));
 });
 
 test("a stack draws its boxes or pages from the back, each over a cover of the figure's color", () => {
@@ -287,7 +290,7 @@ test("a frame without a role draws its own look, and a role or a category replac
   assert.match(
     framed({}),
     new RegExp(
-      `<g><path d="[^"]+" fill="${surfaceRaised}" stroke="${borderControl}" stroke-width="1"/><path d="M-2 -20h3" fill="${text}"/>`,
+      `<g><path d="[^"]+" fill="${surfaceRaised}" stroke="${borderControl}" stroke-width="1"/><g fill="${text}"><use href="#g\\d+" x="-2" y="-20"/></g>`,
     ),
   );
   const accented = framed({ role: "accent" });
@@ -316,21 +319,46 @@ test("the id overlay labels each element and outlines the elements diagnostics n
   const plain = draw(overlap).svg;
   assert.doesNotMatch(plain, /data-layer="ids"/);
   const { svg } = draw(overlap, { ids: true });
-  const layer = /<g data-layer="ids">(.*?)<\/g>/s.exec(svg)?.[1] ?? "";
+  const layer = svg.split('<g data-layer="ids">')[1] ?? "";
   assert.equal([...layer.matchAll(new RegExp(`fill="${lightColors.error}"`, "g"))].length, 2);
   assert.match(svg, new RegExp(`stroke="${lightColors.warning}"[^>]*stroke-dasharray="2 3"`));
 });
 
-test("text is drawn as outlines from the web app's font files", () => {
+/** The pixels resvg draws for an SVG. */
+const pixels = (svg: string) =>
+  new Resvg(svg, { font: { loadSystemFonts: false } }).render().pixels;
+
+test("text is glyph outlines from the web app's font files, each defined once", () => {
   const { measure: fontWidth } = fontMeasure();
-  const figure: Figure = { draw: (d) => void d.box("Outline"), steps: [], build: false };
+  const figure: Figure = {
+    draw: (d) => {
+      const [a, b] = [d.box("Outline"), d.box("letters")];
+      d.row([a, b]);
+      d.arrow(a, b, { label: "a->b" });
+    },
+    steps: [],
+    build: false,
+  };
   const drawing = compileFigure(figure, { measure: fontWidth, icons: fixedIcons });
-  const { svg } = pictureOf(
-    drawing,
-    {},
-    { measure: fontWidth, outline: textOutline },
-    paints.light,
-  );
+  const fonts = { measure: fontWidth, glyphs: textGlyphs };
+  const { svg } = pictureOf(drawing, { ids: true }, fonts, paints.light);
   assert.doesNotMatch(svg, /<text/);
-  assert.match(svg, /<path d="M[^"]*Q[^"]*" fill="#11141b"\/>/);
+  const defined = [...svg.matchAll(/<path id="(g\d+)" d="M[^"]*"\/>/g)].map((m) => m[1]);
+  assert.ok(defined.length > 10);
+  assert.match(svg, /<path id="g\d+" d="M[^"]*Q[^"]*"\/>/);
+  assert.equal(new Set(defined).size, defined.length);
+  const used = [...svg.matchAll(/<use href="#(g\d+)"/g)].map((m) => m[1]);
+  assert.ok(used.length > defined.length * 2, "letters and halos reuse their glyphs");
+  assert.deepEqual(new Set(used), new Set(defined));
+
+  const paths = new Map(
+    [...svg.matchAll(/<path id="(g\d+)" d="([^"]*)"\/>/g)].map((m) => [m[1], m[2]]),
+  );
+  const inlined = svg
+    .replace(/<defs>.*?<\/defs>/s, "")
+    .replace(
+      /<use href="#(g\d+)" x="([^"]+)" y="([^"]+)"\/>/g,
+      (_, id, x, y) => `<path transform="translate(${x} ${y})" d="${paths.get(id)}"/>`,
+    );
+  assert.deepEqual(pixels(svg), pixels(inlined));
 });

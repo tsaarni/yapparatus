@@ -25,7 +25,7 @@ function setText(text: string, font: FontSpec): SVGTextElement {
   const element = textProbe();
   element.setAttribute(
     "style",
-    `font-family:${font.family};font-size:${font.size}px;font-weight:${font.weight};font-variant-numeric:${font.tabular ? "tabular-nums" : "normal"}`,
+    `font-family:${font.family};font-size:${font.size}px;font-weight:${font.weight};font-variant-numeric:${font.tabular ? "tabular-nums" : "normal"};font-variant-ligatures:none`,
   );
   element.textContent = text;
   return element;

@@ -60,6 +60,11 @@ test("a chart's picture has no text, no CSS colors, and its legend", async () =>
   }
   const share = chartPictureSvg(drawn.get("share") as DrawnChart);
   assert.match(share, /paint-order="stroke"/);
+  assert.match(share, /^<svg[^>]*><defs><path id="g0" d="M/);
+  const defined = [...share.matchAll(/<path id="(g\d+)"/g)].map((m) => m[1]);
+  const used = new Set([...share.matchAll(/<use[^>]* href="#(g\d+)"/g)].map((m) => m[1]));
+  assert.deepEqual(new Set(defined), used);
+  assert.equal(new Set(defined).size, defined.length, "each glyph is defined once");
   assert.equal((share.match(/<rect[^>]* rx="3"/g) ?? []).length, 2);
   const errors = chartPictureSvg(drawn.get("errors") as DrawnChart);
   assert.match(errors, /<linearGradient id="legend-ramp">/);

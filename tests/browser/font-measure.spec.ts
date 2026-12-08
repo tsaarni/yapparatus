@@ -1,6 +1,6 @@
 /**
- * The font measure in src/compiler/font-measure.ts gives the web app's canvas widths. The browser
- * runs without font hinting: with it, Linux Chromium rounds each glyph advance to a whole pixel.
+ * The font measure in src/compiler/font-measure.ts gives the widths of the web app's SVG text,
+ * ligatures off. Without font hinting, as Linux Chromium otherwise rounds each glyph advance.
  */
 import { expect, test } from "@playwright/test";
 import { fontMeasure } from "../../src/compiler/font-measure.ts";
@@ -62,7 +62,7 @@ function referenceTexts(): Array<{ text: string; font: FontSpec }> {
   return [...found.values()];
 }
 
-test("font file widths match the web app's canvas measurement", async ({ page }) => {
+test("font file widths match the web app's SVG text", async ({ page }) => {
   const corpus = [
     ...referenceTexts(),
     ...fonts.flatMap((font) => hard.map((text) => ({ text, font }))),
@@ -70,17 +70,26 @@ test("font file widths match the web app's canvas measurement", async ({ page })
   const arrow = fonts.map((font) => ({ text: "client → server", font }));
 
   await page.goto("/");
-  const canvas = await page.evaluate(
+  const browser = await page.evaluate(
     async (items) => {
-      const context = document.createElement("canvas").getContext("2d");
-      if (!context) throw new Error("no canvas");
+      const namespace = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(namespace, "svg");
+      const text = document.createElementNS(namespace, "text");
+      svg.append(text);
+      document.body.append(svg);
       const css = ({ font }: (typeof items)[number]) =>
         `${font.weight} ${font.size}px ${font.family}`;
       await Promise.all(items.map((item) => document.fonts.load(css(item), item.text)));
       await document.fonts.ready;
       return items.map((item) => {
-        context.font = css(item);
-        return context.measureText(item.text).width;
+        Object.assign(text.style, {
+          fontFamily: item.font.family,
+          fontSize: `${item.font.size}px`,
+          fontWeight: String(item.font.weight),
+          whiteSpace: "pre",
+        });
+        text.textContent = item.text;
+        return text.getComputedTextLength();
       });
     },
     [...corpus, ...arrow],
@@ -88,7 +97,7 @@ test("font file widths match the web app's canvas measurement", async ({ page })
 
   const compare = ({ text, font }: { text: string; font: FontSpec }, width: number, i: number) => {
     const family = font.family === m.mono ? "mono" : "sans";
-    const diff = width - (canvas[i] ?? Number.NaN);
+    const diff = width - (browser[i] ?? Number.NaN);
     return {
       diff,
       label: `${diff.toFixed(3)} px, ${family} ${font.weight} ${font.size}px ${JSON.stringify(text)}`,

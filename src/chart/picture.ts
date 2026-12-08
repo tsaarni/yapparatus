@@ -2,7 +2,14 @@
  * A chart's drawing as a standalone SVG picture for an agent: text as glyph outlines, literal
  * colors only, and the legend drawn under it, so a rasterizer needs no fonts or styles.
  */
-import { legend, legendLayout, type Picture, type PictureFonts } from "../figure/picture.ts";
+import {
+  GlyphWriter,
+  legend,
+  legendLayout,
+  type Picture,
+  type PictureFonts,
+  type PlacedGlyph,
+} from "../figure/picture.ts";
 import type { ChartDrawing } from "./drawing.ts";
 import { amountFormat, type ChartLegend } from "./legend.ts";
 import type { ChartPaint } from "./paint.ts";
@@ -33,37 +40,53 @@ function plainColor(value: string, paint: ChartPaint): string {
   return pair?.[1] ?? value;
 }
 
-/** Text as a group of glyph outlines, one path per run, with the text's own paint and transform. */
-function outlineText(
-  text: Element,
-  fonts: PictureFonts,
-  font: ChartFont,
-  document: Document,
+/** A chart picture's elements and its glyphs, defined once for the whole picture. */
+interface Writer {
+  fonts: PictureFonts;
+  glyphs: GlyphWriter;
+  document: Document;
+}
+
+/** A group of `<use>`s of glyphs, with optional attributes such as its fill. */
+function glyphGroup(
+  writer: Writer,
+  placed: readonly PlacedGlyph[],
+  attributes: Record<string, string> = {},
 ): Element {
-  const group = document.createElementNS(svgNamespace, "g");
-  for (const { name, value } of [...text.attributes])
-    if (!textOnly.test(name)) group.setAttribute(name, value);
-  for (const run of textRuns(text, font, fonts.measure)) {
-    const middle = run.baseline - ((font.ascent - font.descent) / 2) * run.font.size;
-    const d = fonts.outline(run.text, run.font, run.left, middle);
-    if (!d) continue;
-    const path = document.createElementNS(svgNamespace, "path");
-    path.setAttribute("d", d);
-    group.append(path);
+  const group = writer.document.createElementNS(svgNamespace, "g");
+  for (const [name, value] of Object.entries(attributes)) group.setAttribute(name, value);
+  for (const { href, x, y } of writer.glyphs.place(placed)) {
+    const use = writer.document.createElementNS(svgNamespace, "use");
+    use.setAttribute("href", href);
+    use.setAttribute("x", x);
+    use.setAttribute("y", y);
+    group.append(use);
   }
   return group;
+}
+
+/** Text as a group of glyphs, with the text's own paint and transform. */
+function outlineText(text: Element, writer: Writer, font: ChartFont): Element {
+  const attributes: Record<string, string> = {};
+  for (const { name, value } of [...text.attributes])
+    if (!textOnly.test(name)) attributes[name] = value;
+  const placed = textRuns(text, font, writer.fonts.measure).flatMap((run) => {
+    const middle = run.baseline - ((font.ascent - font.descent) / 2) * run.font.size;
+    return writer.fonts.glyphs(run.text, run.font, run.left, middle);
+  });
+  return glyphGroup(writer, placed, attributes);
 }
 
 /** The legend's categories, each a swatch and its name, in rows as wide as the chart. */
 function categoriesOf(
   entries: Extract<ChartLegend, { kind: "categories" }>["entries"],
   width: number,
-  fonts: PictureFonts,
+  writer: Writer,
   font: ChartFont,
   paint: ChartPaint,
-  document: Document,
 ): { group: Element; height: number } {
   const { swatch } = legend;
+  const { document, fonts } = writer;
   const spec = { family: font.family, ...legend.font };
   const names = entries.map((entry) => entry.value);
   const { places, height } = legendLayout(names, width, font.family, fonts.measure);
@@ -79,12 +102,8 @@ function categoriesOf(
       rx: swatch.radius,
       fill: entry.color,
     });
-    const name = document.createElementNS(svgNamespace, "path");
-    set(name, {
-      d: fonts.outline(entry.value, spec, place.wordsX, place.middle),
-      fill: paint.textMuted,
-    });
-    group.append(rect, name);
+    const placed = fonts.glyphs(entry.value, spec, place.wordsX, place.middle);
+    group.append(rect, glyphGroup(writer, placed, { fill: paint.textMuted }));
   });
   return { group, height };
 }
@@ -93,12 +112,12 @@ function categoriesOf(
 function rampOf(
   low: number,
   high: number,
-  fonts: PictureFonts,
+  writer: Writer,
   font: ChartFont,
   paint: ChartPaint,
-  document: Document,
 ): { group: Element; height: number } {
   const { swatch } = legend;
+  const { document, fonts } = writer;
   const group = document.createElementNS(svgNamespace, "g");
   const spec = { family: font.family, size: font.size, weight: ramp.weight, tabular: true };
   const middle = legend.marginTop + legend.height / 2;
@@ -120,14 +139,11 @@ function rampOf(
     rx: swatch.radius,
     fill: "url(#legend-ramp)",
   });
-  const numbers = document.createElementNS(svgNamespace, "path");
-  set(numbers, {
-    d:
-      fonts.outline(first, spec, 0, middle) +
-      fonts.outline(last, spec, start + ramp.width + ramp.gap, middle),
-    fill: paint.textMuted,
-  });
-  group.append(gradient, bar, numbers);
+  const placed = [
+    ...fonts.glyphs(first, spec, 0, middle),
+    ...fonts.glyphs(last, spec, start + ramp.width + ramp.gap, middle),
+  ];
+  group.append(gradient, bar, glyphGroup(writer, placed, { fill: paint.textMuted }));
   return { group, height: legend.marginTop + legend.height };
 }
 
@@ -145,9 +161,10 @@ export function chartPictureOf(
   paint: ChartPaint,
 ): Picture {
   const document = drawing.svg.ownerDocument;
+  const writer: Writer = { fonts, glyphs: new GlyphWriter(), document };
   const chart = drawing.svg.cloneNode(true) as SVGSVGElement;
   for (const text of [...chart.querySelectorAll("text")])
-    text.replaceWith(outlineText(text, fonts, font, document));
+    text.replaceWith(outlineText(text, writer, font));
   for (const element of [chart, ...chart.querySelectorAll("*")]) {
     element.removeAttribute("style");
     element.removeAttribute("class");
@@ -160,9 +177,9 @@ export function chartPictureOf(
   const height = Number(chart.getAttribute("height"));
   const key =
     drawing.legend?.kind === "categories"
-      ? categoriesOf(drawing.legend.entries, width, fonts, font, paint, document)
+      ? categoriesOf(drawing.legend.entries, width, writer, font, paint)
       : drawing.legend?.kind === "ramp"
-        ? rampOf(drawing.legend.low, drawing.legend.high, fonts, font, paint, document)
+        ? rampOf(drawing.legend.low, drawing.legend.high, writer, font, paint)
         : undefined;
   const total = height + (key?.height ?? 0);
   const picture = document.createElementNS(svgNamespace, "svg");
@@ -174,5 +191,6 @@ export function chartPictureOf(
     key.group.setAttribute("transform", `translate(0,${height})`);
     picture.append(key.group);
   }
-  return { svg: picture.outerHTML, width, height: total };
+  const svg = picture.outerHTML.replace(/^<svg[^>]*>/, (open) => open + writer.glyphs.defs());
+  return { svg, width, height: total };
 }

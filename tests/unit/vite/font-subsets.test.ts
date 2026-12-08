@@ -6,8 +6,10 @@ import type { Rollup } from "vite";
 import {
   charactersIn,
   fontFaces,
+  keptWeightAxis,
   outputCharacters,
   unicodeRanges,
+  withWeights,
 } from "../../../src/vite/font-subsets.ts";
 
 test("unicode ranges read single points, spans, and wildcards", () => {
@@ -40,4 +42,19 @@ test("the output's characters include escapes in scripts and style sheets", () =
   const characters = outputCharacters(bundle);
   for (const char of ["−", "→", "…", "a", " "]) assert.ok(characters.has(char), char);
   assert.equal(characters.has("λ"), false);
+});
+
+test("a variable font keeps the weights 400 to 700, and its rule says so", () => {
+  assert.deepEqual(keptWeightAxis({ min: 100, max: 900 }), { min: 400, max: 700 });
+  assert.deepEqual(keptWeightAxis({ min: 100, max: 500 }), { min: 400, max: 500 });
+  assert.equal(keptWeightAxis({ min: 400, max: 700 }), undefined);
+  assert.equal(keptWeightAxis(undefined), undefined);
+  assert.equal(keptWeightAxis({ min: 100, max: 300 }), undefined);
+  assert.equal(keptWeightAxis({ min: 800, max: 900 }), undefined);
+  assert.deepEqual(keptWeightAxis({ min: 100, max: 400 }), { min: 400, max: 400 });
+  const rule = "@font-face{font-family:Inter Variable;font-weight:100 900;src:url(a.woff2)}";
+  assert.equal(
+    withWeights(rule, { min: 400, max: 700 }),
+    "@font-face{font-family:Inter Variable;font-weight:400 700;src:url(a.woff2)}",
+  );
 });

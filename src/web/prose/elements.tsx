@@ -122,7 +122,6 @@ const s = stylex.create({
   code: {
     fontFamily: theme.mono,
     fontSize: "0.875em",
-    fontVariantLigatures: "none",
   },
   inlineCode: {
     paddingBlock: "0.1em",

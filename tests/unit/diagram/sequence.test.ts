@@ -257,9 +257,10 @@ function states(out: ReturnType<typeof stepped>, focus: string[][], ids: string[
 
 /** The ids of the elements that the picture of a compiled figure draws. */
 function pictured(out: ReturnType<typeof stepped>): string[] {
-  const outline = (text: string, _font: unknown, x: number, y: number) =>
-    `M${x} ${y}h${text.length}`;
-  const { svg } = pictureOf(out, {}, { measure, outline }, paints.light);
+  const glyphs = (text: string, _font: unknown, x: number, y: number) => [
+    { key: text, d: `M0 0h${text.length}`, x, y },
+  ];
+  const { svg } = pictureOf(out, {}, { measure, glyphs }, paints.light);
   return [...svg.matchAll(/<g data-element-id="([^"]+)"/g)].map((m) => m[1] as string);
 }
 
@@ -396,9 +397,10 @@ test("a fragment with a category is drawn in its color", () => {
   assert.deepEqual(out.diagnostics, []);
   assert.equal(out.frames[0]?.category, 1);
   assert.deepEqual(out.legend, [{ name: "New", id: "new", slot: 1, elements: ["opt"] }]);
-  const outline = (text: string, _font: unknown, x: number, y: number) =>
-    `M${x} ${y}h${text.length}`;
-  const { svg } = pictureOf(out, {}, { measure, outline }, paints.light);
+  const glyphs = (text: string, _font: unknown, x: number, y: number) => [
+    { key: text, d: `M0 0h${text.length}`, x, y },
+  ];
+  const { svg } = pictureOf(out, {}, { measure, glyphs }, paints.light);
   const frame = /<g data-element-id="opt"[^>]*>(.*?)<\/g>/.exec(svg)?.[1] ?? "";
   assert.match(frame, new RegExp(`stroke="${paints.light.colors.category1}"`));
 });

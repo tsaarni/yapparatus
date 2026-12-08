@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import type { ViteDevServer } from "vite";
 import { chartPictureOf, type DrawnChart } from "../../chart/picture.ts";
-import { fontMeasure, textOutline } from "../../compiler/font-measure.ts";
+import { fontMeasure, textGlyphs } from "../../compiler/font-measure.ts";
 import { compilePage } from "../../compiler/page.ts";
 import { chartPaint, paints } from "../../compiler/paints.ts";
 import {
@@ -27,8 +27,8 @@ import { HttpError, type Router } from "../router.ts";
 
 const log = createLogger("figures");
 
-/** The fonts a picture's text is measured and outlined with. */
-const pictureFonts = () => ({ measure: fontMeasure().measure, outline: textOutline });
+/** The fonts a picture's text is measured and drawn with. */
+const pictureFonts = () => ({ measure: fontMeasure().measure, glyphs: textGlyphs });
 
 /** A diagram's picture in a theme and format, optionally with its element ids. */
 export function diagramPicture(
