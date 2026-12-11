@@ -2255,3 +2255,14 @@ test("showing the labels or setting the width RULER_CROWDED says clears it", () 
     [],
   );
 });
+
+test("the collision checks stop after 100 diagnostics and say so", () => {
+  const scene = new Scene();
+  const d = new DiagramBuilder(scene);
+  const boxes = Array.from({ length: 30 }, (_, i) => d.box(`B${i}`));
+  d.row(boxes);
+  for (let i = 0; i < 5; i++) d.arrow(boxes[0] as Node, boxes[29] as Node);
+  const found = codes(compile(scene, lookups));
+  assert.equal(found.length, 101);
+  assert.equal(found.at(-1), "TOO_MANY_DIAGNOSTICS");
+});

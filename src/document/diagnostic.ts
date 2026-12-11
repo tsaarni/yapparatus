@@ -196,6 +196,10 @@ export const diagnosticCodes = {
     meaning: "An element it does not hold overlaps an enclosure.",
   },
   ACCENT_OVERUSED: { severity: "warning", meaning: "Too many elements are accented to stand out." },
+  TOO_MANY_DIAGNOSTICS: {
+    severity: "warning",
+    meaning: "The collision checks stopped after 100 problems, so more may follow.",
+  },
   TOO_MANY_CATEGORIES: {
     severity: "warning",
     meaning: "More categories than colors; the rest are drawn muted.",
